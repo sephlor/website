@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://stevenjtaylor.com/</loc></url>
   <url><loc>https://stevenjtaylor.com/projects/</loc></url>
+  <url><loc>https://stevenjtaylor.com/projects/libfreenect2-rust/</loc></url>
   <url><loc>https://stevenjtaylor.com/projects/barkive/</loc></url>
   <url><loc>https://stevenjtaylor.com/projects/wind-spots/</loc></url>
 </urlset>

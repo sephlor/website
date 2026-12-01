@@ -341,6 +341,13 @@ a:hover {
   border: 1px solid var(--border);
 }
 
+/* Status label beside a card title */
+.card h3 .tag {
+  margin-left: 0.35rem;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .card-meta {
   font-size: 0.85rem;
   color: var(--text-muted);
@@ -413,6 +420,40 @@ figure.shot figcaption {
   color: var(--text-muted);
   font-size: 0.85rem;
   margin-top: 0.55rem;
+}
+
+/* Inline flow diagram, drawn in the theme colors */
+figure.shot svg.flow {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.flow-box rect {
+  fill: var(--bg-subtle);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.flow-line path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flow-title text {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.flow-text text {
+  fill: var(--text-muted);
+  font-size: 13px;
 }
 
 /* Full-bleed thumbnail image at the top of a project card */

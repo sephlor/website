@@ -11,6 +11,7 @@ To change something, edit the file and re-deploy. That's it.
 | `projects/index.html`           | Projects list → `/projects/` (one card per project)    |
 | `projects/barkive/index.html`   | Barkive project → `/projects/barkive/`                 |
 | `projects/wind-spots/index.html` | Wind Spots project → `/projects/wind-spots/`          |
+| `projects/libfreenect2-rust/index.html` | libfreenect2-rust project → `/projects/libfreenect2-rust/` |
 | `styles.css`                    | Shared styles (edit `:root` at the top to reskin)      |
 | `images/`                       | Screenshots / photos used by the pages                 |
 | `favicon.svg`                   | Tab icon (a blue “S” — swap whenever)                  |

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>libfreenect2-rust — Steven Taylor</title>
+    <meta
+      name="description"
+      content="libfreenect2-rust — a Kinect v2 color camera driver in Rust, with USB streaming and GPU JPEG decoding through nvJPEG."
+    />
+    <link
+      rel="canonical"
+      href="https://stevenjtaylor.com/projects/libfreenect2-rust/"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/">Steven Taylor</a>
+        <nav class="nav">
+          <a href="/">Home</a>
+          <a href="/projects/" aria-current="page">Projects</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap">
+        <a class="back-link" href="/projects/">← All projects</a>
+
+        <section id="libfreenect2-rust">
+          <h1>🎥 libfreenect2-rust</h1>
+          <p class="muted" style="margin-top: -0.25rem; font-size: 0.9rem">
+            Work in progress · color camera only
+          </p>
+
+          <p style="margin: 1.1rem 0 1.75rem">
+            <a
+              class="arrow-link"
+              href="https://github.com/sephlor/libfreenect2-rust"
+              target="_blank"
+              rel="noopener"
+              style="margin-top: 0"
+            >
+              View on GitHub
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </p>
+
+          <p>
+            A Rust driver for the Xbox Kinect v2, modeled on the C++
+            <a
+              href="https://github.com/OpenKinect/libfreenect2"
+              target="_blank"
+              rel="noopener"
+              >libfreenect2</a
+            >. It speaks the device's USB protocol directly, decodes 1920×1080
+            video on the GPU, and hands out frames through a small, safe API.
+          </p>
+
+          <pre class="code"><code>let mut kinect = Kinect::open_default()?;
+let frames = kinect.start()?;
+
+for frame in frames.iter().take(100) {
+    println!("{}x{} seq {}", frame.width(), frame.height(), frame.sequence());
+}
+
+kinect.stop()?;
+kinect.close()?;</code></pre>
+        </section>
+
+        <hr class="divider" />
+
+        <section>
+          <h2>How a frame gets through</h2>
+          <p>
+            The Kinect sends each color frame as a JPEG, split across many
+            16&nbsp;KiB USB transfers. One thread keeps 20 transfers in flight
+            and puts the JPEG back together. A second thread decodes it.
+          </p>
+
+          <figure class="shot">
+            <svg
+              class="flow"
+              viewBox="0 0 380 446"
+              role="img"
+              aria-label="Frame pipeline: the Kinect streams over USB 3 to a usb thread that reassembles JPEGs, then through a one-packet channel to a decode thread, then through a one-frame channel to the application."
+            >
+              <g class="flow-box">
+                <rect x="60" y="1" width="260" height="46" rx="10" />
+                <rect x="60" y="103" width="260" height="76" rx="10" />
+                <rect x="60" y="235" width="260" height="76" rx="10" />
+                <rect x="60" y="367" width="260" height="76" rx="10" />
+              </g>
+              <g class="flow-line">
+                <path d="M190 47V101M185 94l5 7 5-7" />
+                <path d="M190 179V233M185 226l5 7 5-7" />
+                <path d="M190 311V365M185 358l5 7 5-7" />
+              </g>
+              <g class="flow-title" text-anchor="middle">
+                <text x="190" y="29">Kinect v2</text>
+                <text x="190" y="127">usb thread</text>
+                <text x="190" y="259">decode thread</text>
+                <text x="190" y="391">Your application</text>
+              </g>
+              <g class="flow-text" text-anchor="middle">
+                <text x="190" y="147">parse chunks, reassemble JPEG</text>
+                <text x="190" y="165">in pinned host memory</text>
+                <text x="190" y="279">nvJPEG on the GPU</text>
+                <text x="190" y="297">or zune-jpeg on the CPU</text>
+                <text x="190" y="411">packed RGB, plus timestamp,</text>
+                <text x="190" y="429">exposure, gain and gamma</text>
+              </g>
+              <g class="flow-text">
+                <text x="204" y="79">USB 3 bulk transfers</text>
+                <text x="204" y="211">holds 1, drops if full</text>
+                <text x="204" y="343">holds 1, drops if full</text>
+              </g>
+            </svg>
+            <figcaption>
+              Every handoff between threads holds at most one item, so a slow
+              consumer loses frames instead of building a queue or stalling USB.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section>
+          <h2>What's in it</h2>
+          <ul class="prose-list">
+            <li>
+              <strong>The USB protocol, in Rust.</strong> Device discovery,
+              reset and recovery, the command protocol, and continuous bulk
+              streaming on top of <code>nusb</code>. The repo documents the
+              <a
+                href="https://github.com/sephlor/libfreenect2-rust/blob/main/docs/rgb-packet-format.md"
+                target="_blank"
+                rel="noopener"
+                >color packet format</a
+              >.
+            </li>
+            <li>
+              <strong>A safe wrapper over minimal nvJPEG bindings.</strong>
+              Lifetimes stop a decoder state from outliving its library handle,
+              and buffer sizes are checked before anything reaches C.
+            </li>
+            <li>
+              <strong>Pinned memory from a CUDA pool.</strong> Compressed frames
+              are assembled in page-locked buffers that return to the pool when
+              dropped. NVIDIA's cuda-rust hard-codes its pool settings, so I
+              opened a
+              <a
+                href="https://github.com/NVIDIA/cuda-rust/pull/1803"
+                target="_blank"
+                rel="noopener"
+                >pull request</a
+              >
+              to let callers supply their own.
+            </li>
+            <li>
+              <strong>Works without a GPU.</strong> Turning off the
+              <code>cuda</code> feature swaps in heap buffers and CPU decoding.
+              It's developed on Linux and also tested on a Mac that way.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Startup, shutdown and testing</h2>
+          <ul class="prose-list">
+            <li>
+              <strong>Reset on open.</strong> If an earlier process died
+              mid-transaction, the Kinect can ignore commands until it's
+              replugged. Opening it resets the device, waits for it to come
+              back, and finds it again by serial number. That costs about a
+              second.
+            </li>
+            <li>
+              <strong>Setup errors surface early.</strong> Streaming doesn't
+              begin until the decode thread reports that it's ready, so a
+              decoder that can't start doesn't turn into a stream with no
+              frames.
+            </li>
+            <li>
+              <strong>Shutdown order matters.</strong> USB transfers are
+              cancelled and drained before the stop commands go out. If one stop
+              command fails, the rest are still sent and the first error is
+              returned.
+            </li>
+            <li>
+              <strong>Checked against a second decoder.</strong> The GPU tests
+              compare a full decode with both the source image and an
+              independent CPU decoder.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Limits, and what's next</h2>
+          <p>
+            There's no depth or infrared yet, and decoded frames are still
+            copied back to host memory even when the next step is on the GPU.
+            The <code>cuda</code> feature builds against my fork of cuda-rust
+            until the pool change is merged. It isn't on crates.io, and the API
+            may change.
+          </p>
+          <p>
+            Next up are parser tests with record and replay, so the pipeline
+            runs without a Kinect, then per-stage latency measurements. After
+            that comes real-time pose estimation that keeps frames on the GPU
+            from decode through inference. An early version, using an
+            off-the-shelf inference crate, is on the
+            <a
+              href="https://github.com/sephlor/libfreenect2-rust/tree/draw-skeletons"
+              target="_blank"
+              rel="noopener"
+              >draw-skeletons branch</a
+            >.
+          </p>
+          <p>
+            The device protocol comes from the
+            <a
+              href="https://github.com/OpenKinect"
+              target="_blank"
+              rel="noopener"
+              >OpenKinect</a
+            >
+            community's work on libfreenect2.
+          </p>
+
+          <div class="tags" style="margin-top: 1.5rem">
+            <span class="tag">Rust</span>
+            <span class="tag">USB</span>
+            <span class="tag">CUDA</span>
+            <span class="tag">nvJPEG</span>
+            <span class="tag">FFI</span>
+            <span class="tag">OpenGL</span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>© 2026 Steven Taylor</span>
+      </div>
+    </footer>
+  </body>
+</html>
